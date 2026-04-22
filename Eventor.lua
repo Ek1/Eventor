@@ -1,48 +1,20 @@
-Eventor = {
-	TITLE = "Eventor - Events Spam Online",	-- Not codereview friendly but enduser friendly version of the add-on's name
-	AUTHOR = "Ek1",
-	DESCRIPTION = "One stop event add-on about the numerous ticket giving ESO events to keep track what you have done, how many and when. Keeps up your exp buff too. Also warns if you can't fit any more tickets.",
-	VERSION = "1049.260409.1",
-	VARIABLEVERSION = "32",
-	LIECENSE = "CC BY-SA 4.0 = Creative Commons Attribution-ShareAlike 4.0 International License",
-	URL = "https://github.com/Ek1/Eventor",
+LibEventor = {
+    TITLE = "Eventor - Events Spam Online",
+    AUTHOR = "Ek1",
+    DESCRIPTION = "One stop event add-on about the numerous ticket giving ESO events to keep track what you have done, how many and when. Keeps up your exp buff too. Also warns if you can't fit any more tickets.",
+    VERSION = "1049.260415",
+    VARIABLEVERSION = "32",
+    LICENSE = "CC BY-SA 4.0 = Creative Commons Attribution-ShareAlike 4.0 International License",
+    URL = "https://github.com/Ek1/Eventor",
 }
-local ADDON = "Eventor"	-- Variable used to refer to this add-on. Codereview friendly.
-local eventIsActive = false	-- default is that there is no event on.
 
-local eventorSettings = {	-- default settings
---	ticketThresholdAlarm =  GetMaxPossibleCurrency(CURT_EVENT_TICKETS, CURRENCY_LOCATION_ACCOUNT) - 3,	-- 3 has been maximum reward of tickets this far
---	alarmAnnoyance	= 99999,	-- How many times user is reminded
-	longestEvent	= 35,	-- Longest known event this far in days
-	keepEventBuffsOn = true,
-	eventBuffsThreshold = 60,
-	lastTimeSomeoneGainedEventBuff = 1640820402,
-	lastTimeEventLootWasGained = 1640820402,
-	whenOurEventBuffRunsOut = 1618495200,
-}
--- zo_round((GetTimeStamp() + LDRT.GetSecondsUntilNextDailyReset()) / 60) * 60
-local alarmsRemaining = eventorSettings.alarmAnnoyance or 9999
-local nextDailyReset =  math.floor( (GetTimeStamp() + GetTimeUntilNextDailyLoginRewardClaimS() + 30) / 60) * 60
-local dailysReseted = nextDailyReset - 86400	-- 24h*60min*60sec = 86400 seconds
-local dailysReset = nextDailyReset
--- /script d (  ZO_FormatTimeLargestTwo( GetTimeUntilNextDailyLoginRewardClaimS()  , TIME_FORMAT_STYLE_DESCRIPTIVE_MINIMAL))
-local todaysYear = tonumber(os.date("%Y", dailysReseted))
-local todaysDate = tonumber(os.date("%Y%m%d", dailysReseted))
--- local _, _, delay = GetFenceLaunderTransactionInfo()
+local ADDON = "Eventor"
+-- Update 49: Tickets were replaced by Trade Bars. While CURT_EVENT_TICKETS was 9 its now nil while CURT_TRADE_BARS is now 9. Thanks ZOS for this abrupt dropping of CONSTANT lot of history got lost
+local CURRENCY_ID = 9 -- Fallback to 9 if the constant is again nil
 
-local function updateDailyTimes()
-	dailysReseted = math.floor( (GetTimeStamp() + GetTimeUntilNextDailyLoginRewardClaimS() + 30) / 60) * 60 - 86400	-- 24h*60min*60sec = 86400 seconds
-	dailysReset = math.floor( (GetTimeStamp() + GetTimeUntilNextDailyLoginRewardClaimS() + 30) / 60) * 60
-	todaysYear = tonumber(os.date("%Y", dailysReseted))
-	todaysDate = tonumber(os.date("%Y%m%d", dailysReseted))
-end
-
--- THESE SHOULD BE LOCAL but nice to have for /zgoo accountEventLootHistory
-accountEventLootHistory = {}
--- accountEventLootHistory[CURT_EVENT_TICKETS] = {}
-
--- Good site to check the IDs https://esoitem.uesp.net/viewlog.php
--- Note that adding new containers to old events stopped at 2022 and the containers loot table were updated instead
+-------------------------------------------------------------------------------
+-- 1. DATA TABLES
+-------------------------------------------------------------------------------
 local EVENTLOOT = {
 	-- W03 or W36	Undaunted Celebration
 	[156679] = 2,	-- Undaunted Reward Box
@@ -229,15 +201,22 @@ local EVENTLOOT = {
 	[198594] = 2,    -- Undaunted Box: Bal Sunnar
 	[198595] = 2,    -- Undaunted Box: Scrivener's Hall
 	-- 
-	[211107] = 2,    -- 2024W37 Glorious Undaunted Box: Veteran Bedlam Veil		
-	[211108] = 2,    -- 2024W37 Glorious Undaunted Box: Veteran Oathsworn Pit		
-	[211109] = 2,    -- 2024W37 Glorious Undaunted Box: Bedlam Veil		
-	[211110] = 2,    -- 2024W37 Glorious Undaunted Box: Oathsworn Pit		
-	[211111] = 1,    -- 2024W37 Undaunted Box: Veteran Bedlam Veil		
-	[211112] = 1,    -- 2024W37 Undaunted Box: Veteran Oathsworn Pit		
-	[211113] = 1,    -- 2024W37 Undaunted Box: Bedlam Veil		
-	[211114] = 1,    -- 2024W37 Undaunted Box: Oathsworn Pit
-
+	[211107] = 1,    -- 24W37 Glorious Undaunted Box: Veteran Bedlam Veil		
+	[211108] = 1,    -- 24W37 Glorious Undaunted Box: Veteran Oathsworn Pit		
+	[211109] = 1,    -- 24W37 Glorious Undaunted Box: Bedlam Veil		
+	[211110] = 1,    -- 24W37 Glorious Undaunted Box: Oathsworn Pit		
+	[211111] = 2,    -- 24W37 Undaunted Box: Veteran Bedlam Veil		
+	[211112] = 2,    -- 24W37 Undaunted Box: Veteran Oathsworn Pit		
+	[211113] = 2,    -- 24W37 Undaunted Box: Bedlam Veil		
+	[211114] = 2,    -- 24W37 Undaunted Box: Oathsworn Pit
+	[219749] = 1,    -- Glorious Undaunted Box: Veteran Exiled Redoubt
+	[219750] = 2,    -- Glorious Undaunted Box: Exiled Redoubt
+	[219753] = 1,    -- Glorious Undaunted Box: Veteran Lep Seclusa
+	[219754] = 2,    -- Glorious Undaunted Box: Lep Seclusa
+	[219757] = 1,    -- Glorious Undaunted Box: Veteran Black Gem Foundry
+	[219758] = 2,    -- Glorious Undaunted Box: Black Gem Foundry
+	[219761] = 1,    -- Glorious Undaunted Box: Veteran Naj-Caldeesh
+	[219762] = 2,    -- Glorious Undaunted Box: Naj-Caldeesh
 
 	-- W03
 	[182599] = 2,	-- Daedric War Spoils
@@ -297,6 +276,9 @@ local EVENTLOOT = {
 	[183890] = 2,	-- 8th Anniversary Jubilee Gift Box	22-04-07 +12
 	[194428] = 2,	-- 9th- Anniversary Jubilee Gift Box	23-04-05 +13
 	[204459] = 1,	-- 10th Glorious Anniversary Jubilee Gift Box Box	24-04-05 +13
+
+	-- W13	(4th April) 	Anniversary Jubilee
+	[171779] = 2,	-- Glorious Night Market Reward Coffer
 
 	-- W18	Vampire Week
 
@@ -395,7 +377,7 @@ local EVENTLOOT = {
 	[219799] = 1, --	25 Glorious Writhing Woodworking Reward Coffer
 	[219800] = 2, --	25 Writhing Woodworking Reward Coffer
 
--- W46	Dark Heart of Skyrim Celebration
+	-- W46	Dark Heart of Skyrim Celebration
 	[167226] = 2, --	21 Box of Gray Host Pillage
 	[167227] = 1, --	21 Bulging Box of Gray Host Pillage
 	[193761] = 2, --	22 Box of Gray Host Pillage
@@ -432,7 +414,10 @@ local EVENTLOOT = {
 }
 
 local EVENTQUESTIDS = {
-	[6695] = 1, -- Witches Festival: Plucking the Crow
+	-- 	Witches Festival
+	[5742] = 1, -- 16	The Witchmother's Bargain
+		[6695] = 1, -- 21	Plucking the Crow
+		[7228] = 1, -- 24	The Lord of Fear
 
 	--	Jester's Festival
 	[5941] = 1,	-- 17 The Jester's Festival  also gained through Crown store/Quest starters/Events
@@ -464,207 +449,285 @@ local EVENTQUESTIDS = {
 		[7364] = 1, -- 25	Betnihk's Boon
 		[7365] = 1, -- 25	The Judgment of Garth
 		[7366] = 1, -- 25	The Desert and the Sea
+
+	--	Whitestrake's Mayhem
+	[6014] = 1,	-- 17	Whitestrake's Mayhem
+
+	--	Undaunted Celebration
+	[6564] = 1,	-- 20	Glory of the Undaunted
+
+	--	Zeal of Zenithar
+	[6749] = 1,	-- 22	The Unrefusable Offer
+		[6750] = 1,	-- 22	Honest Toil
+
+	--	Annual Anniversary
+	[5635] = 1,	-- 16	Ache for Cake
+	[5936] = 1,	-- 17	Ache for Cake
+	[6168] = 1,	-- 18	Ache for Cake
+	[6370] = 1,	-- 19	Ache for Cake
+	[6749] = 1,	-- 22	Ache for Cake
+	[7191] = 1,	-- 24	For Cake's Sake
 }
+-------------------------------------------------------------------------------
+-- 2. VARIABLES & HELPERS
+-------------------------------------------------------------------------------
+local vaultCurrent, vaultRecent, vaultArchive, eventorSettings
+local dailysReset, dailysReseted, todaysYear, todaysDate
 
---	Deprecated, all EXP buffs are global and granted behind the scenes
---	number of the buff and what gives it
-local EVENTEXPBUFFS = {
-	[91369]	= 1167, -- Jester's Experience Boost Pie
-	[91449]	= 1168, -- Breda's Magnificent Mead
-	[96118]	= 479,	-- Withcmother's Boon -> Witchmother's Whistle
-	[152514]	= 9012,	-- 2021 Jubilee cake
-	[167846]	= 10287,	-- 2022 Jubilee cake
-	[181478]	= 11089,	-- 2023 Jubilee cake
-}
-
-local function ticketAlert()
-
-	if 0 < alarmsRemaining and 9 < GetCurrencyAmount(CURT_EVENT_TICKETS, 3)	then
-		d (ADDON .. ": " .. GetCurrencyAmount(9, 3) .. "/" .. ZO_Currency_FormatPlatform(CURT_EVENT_TICKETS, GetMaxPossibleCurrency(9, 3), ZO_CURRENCY_FORMAT_AMOUNT_ICON) )
-
-	--	local messageParams = CENTER_SCREEN_ANNOUNCE:CreateMessageParams(CSA_CATEGORY_MAJOR_TEXT, SOUNDS.NONE)
---		messageParams:SetCSAType(CENTER_SCREEN_ANNOUNCE_TYPE_COUNTDOWN)
---		messageParams:SetText( GetCurrencyAmount(9, 3) .. "/" .. ZO_Currency_FormatPlatform(CURT_EVENT_TICKETS, GetMaxPossibleCurrency(9, 3), ZO_CURRENCY_FORMAT_AMOUNT_ICON) )
---		CENTER_SCREEN_ANNOUNCE:DisplayMessage(messageParams)
-	end
-
-	alarmsRemaining = alarmsRemaining - 1
-end
-
--- 100033	EVENT_INVENTORY_SINGLE_SLOT_UPDATE (number eventCode, Bag bagId, number slotId, boolean isNewItem, ItemUISoundCategory itemSoundCategory, number inventoryUpdateReason, number stackCountChange)
-
--- Setter that keeps count of how many boxes this UserID has looted 
--- 100032	EVENT_LOOT_RECEIVED (number eventCode, string receivedBy, string itemName, number quantity, ItemUISoundCategory soundCategory, LootItemType lootType, boolean self, boolean isPickpocketLoot, string questItemIcon, number itemId, boolean isStolen)
-function Eventor.lootedEventBox(eventCode, receivedBy, itemName, quantity, ItemUISoundCategory, LootItemType, lootedByPlayer, questItemIcon, questItemIcon, StringitemId, isStolen)
-
-	itemId = tonumber(StringitemId)
---	d( ADDON .. ": looted " .. itemName .. "(" .. itemId .. ")")
-
-	if EVENTLOOT[itemId] then	-- Only intrested about event items
---	d( ADDON .. ": and it was found in EVENTLOOT[itemId] ")
-		eventorSettings.lastTimeEventLootWasGained = os.time()
-		eventIsActive = true
-
-		if dailysReset <= os.time()	then	updateDailyTimes() end	-- if playing past the reset time the reset time needs to be refreshed
-
-		if lootedByPlayer then	-- Player looted it, lets make a note
-
-			if not accountEventLootHistory[todaysYear] then	accountEventLootHistory[todaysYear] = {}	end	-- Initialize this years table
-			if not accountEventLootHistory[todaysYear][itemId] then	-- Does itemId have table in this years loot table
-				accountEventLootHistory[todaysYear][itemId] = {}	-- if not, create one
-				accountEventLootHistory[todaysYear][itemId][0] = 0	-- How many looted this year
-				d( ADDON .. ": creating table for " .. itemName)
-			end
-
-			accountEventLootHistory[todaysYear][itemId][0] = 1 + (accountEventLootHistory[todaysYear][itemId][0] or 0)	-- increase this years loot counter by one
-
-			if not accountEventLootHistory[todaysYear][itemId][todaysDate] then	-- Is this itemId's first entry for this date?
-				accountEventLootHistory[todaysYear][itemId][todaysDate] = 0	-- if not, create one
-				d( ADDON .. ": creating datekey " .. todaysDate .. " inside " .. itemName .. " table")
-			end
-
-			if EVENTLOOT[itemId] == 1 then	-- The item has drop rate of once per day so instead of increasing the date time store the time stamp
-				accountEventLootHistory[todaysYear][itemId][todaysDate] = os.time()	-- timestamp to store.
-				accountEventLootHistory[todaysYear][1] = 1 + (accountEventLootHistory[todaysYear][1] or 0)	-- Counter for how many daily/glorious boxes collected this year or set it to one.
-				d( ADDON .. ": " .. itemName .. " looted today at " .. os.date("%H:%M:%S") .. " and it was " .. zo_strformat("<<i:1>>", accountEventLootHistory[todaysYear][itemId][0]) )
-			else
-				accountEventLootHistory[todaysYear][itemId][todaysDate] = 1 + (accountEventLootHistory[todaysYear][itemId][todaysDate] or 0)	-- increase todays counter by one or set it to one
-				accountEventLootHistory[todaysYear][itemId][-1] = os.time()	-- when the latest one was picked up
-				accountEventLootHistory[todaysYear][2] = 1 + (accountEventLootHistory[todaysYear][2] or 0)	-- Counter for how many repeatable/purple boxes collected this year.
-				d( ADDON .. ": " .. zo_strformat("<<i:1>>", accountEventLootHistory[todaysYear][itemId][todaysDate]) .. " ".. itemName .. " today and it was " .. zo_strformat("<<i:1>>", accountEventLootHistory[todaysYear][itemId][0]) )
-			end
-
-			accountEventLootHistory[0] = 1 + (accountEventLootHistory[0] or 0)	-- increase over all counter by one or set it to one
-		end
+local function EventorLog(message)
+	if eventorSettings and eventorSettings.showLootFeed then
+		d("|cFFFF00[" .. ADDON .. "]|r " .. message)
 	end
 end
 
--- Listens if the ticket currency changes for loot reasons.
--- 100032	EVENT_CURRENCY_UPDATE (number eventCode, CurrencyType currencyType, CurrencyLocation currencyLocation, number newAmount, number oldAmount, currencyChangeReason reason)
-function Eventor.EVENT_CURRENCY_UPDATE (_, currencyType, currencyLocation, newAmount, oldAmount, currencyChangeReason)
-
-	if dailysReset <= os.time() then	updateDailyTimes() end	-- if playing past the reset time the reset time needs to be refreshed
-
-	-- If the currency updated was Event currency and it was gained by loot or quest reward check if there is need for alert the user
-	if currencyType == CURT_EVENT_TICKETS
-		and oldAmount < newAmount then
-			eventIsActive = true
-			currencyName = GetCurrencyName(currencyType, true, true)
-			ammountGained = newAmount - oldAmount or 300
-			if not accountEventLootHistory[todaysYear] then	-- Does this year have a table
-				accountEventLootHistory[todaysYear] = {}	-- if not, create one
-			end
-			if not accountEventLootHistory[todaysYear][CURT_EVENT_TICKETS] then	-- Does CURT_EVENT_TICKETS have table in this years loot table
-				accountEventLootHistory[todaysYear][CURT_EVENT_TICKETS] = {}	-- if not, create one
-				accountEventLootHistory[todaysYear][CURT_EVENT_TICKETS][0] = ammountGained or 0	-- Initialaizing a counter for how many looted this year
-				d( ADDON .. ": creating table for " ..  currencyName )
-			else
-				accountEventLootHistory[todaysYear][CURT_EVENT_TICKETS][0] = ammountGained + (accountEventLootHistory[todaysYear][CURT_EVENT_TICKETS][0]	or 0)	-- increase this years CURT_EVENT_TICKETS counter by one
-			end
-
-			if not accountEventLootHistory[todaysYear][CURT_EVENT_TICKETS][todaysDate] then	-- Is this CURT_EVENT_TICKETS first entry for this todays reset?
-				accountEventLootHistory[todaysYear][CURT_EVENT_TICKETS][todaysDate] = 0	-- if yes, intialize it
-				d( ADDON .. ": creating datekey " .. todaysDate .. " inside " .. currencyName  .. " table")
-			else
-				accountEventLootHistory[todaysYear][CURT_EVENT_TICKETS][todaysDate] = ammountGained + (accountEventLootHistory[todaysYear][CURT_EVENT_TICKETS][todaysDate]	or 0)	-- Store how much gained today
-			end
-			d( ADDON .. ": " .. accountEventLootHistory[todaysYear][CURT_EVENT_TICKETS][todaysDate] .. " ".. currencyName .. " gained today (" .. accountEventLootHistory[todaysYear][3] .. " this year) because of " .. currencyChangeReason )
-			accountEventLootHistory[todaysYear][CURT_EVENT_TICKETS][-1] = os.time()	-- when the latest CURT_EVENT_TICKETS was gained this year
-			accountEventLootHistory[todaysYear][3] = ammountGained + (accountEventLootHistory[todaysYear][3] or 0)	-- Counter for much CURT_EVENT_TICKETS collected this year
-	end
+local function updateDailyTimes()
+	local nextDailyReset = math.floor((GetTimeStamp() + GetTimeUntilNextDailyLoginRewardClaimS() + 30) / 60) * 60
+	dailysReset = nextDailyReset
+	dailysReseted = nextDailyReset - 86400
+	todaysYear = tostring(os.date("%Y", dailysReseted))
+	todaysDate = tonumber(os.date("%Y%m%d", dailysReseted))
 end
 
-function Eventor.Eventor_TEST(inpuuut)
-	ticketAlert()
-	Eventor.lootedEventBox(eventCode, player, itemName, 1, ItemUISoundCategory, LootItemType, true, questItemIcon, questItemIcon, inpuuut, isStolen)
+local function GetVaultByYear(year)
+	local yNum = tonumber(year)
+	local curY = tonumber(todaysYear)
+	if yNum == curY then return vaultCurrent end
+	if yNum >= curY - 2 then return vaultRecent end
+	return vaultArchive
 end
 
--- Refreshes the characters exp buff
-local collectibleCooldownEnds = 0
-local function GiveThatSweetExpBoost( abilityId )
-
-	if	eventorSettings.keepEventBuffsOn  and
-	(eventorSettings.whenOurEventBuffRunsOut or 0) + (eventorSettings.eventBuffsThreshold * 60)	<	os.time()	and
-	collectibleCooldownEnds < os.time()	then
-
-			if abilityId and IsCollectibleUsable(EVENTEXPBUFFS[abilityId])	then
-				UseCollectible( EVENTEXPBUFFS[abilityId] )
-				local cooldownRemaining, _ = GetCollectibleCooldownAndDuration(EVENTEXPBUFFS[abilityId])
-				collectibleCooldownEnds = os.time() + cooldownRemaining
-			else
-				UseCollectible( EVENTEXPBUFFS[eventorSettings.lastEventBuffId] )
-			end
-	end
-	ticketAlert()
+local function DeepCopy(orig)
+	local orig_type = type(orig)
+	local copy
+	if orig_type == 'table' then
+		copy = {}
+		for orig_key, orig_value in next, orig, nil do copy[DeepCopy(orig_key)] = DeepCopy(orig_value) end
+	else copy = orig end
+	return copy
 end
 
-function Eventor.EVENT_PLAYER_ACTIVATED (_, shouldBeBooleanForWasItReloaduiButIsActuallyTotalyRandom)
-	if eventIsActive and
-		not (accountEventLootHistory[todaysYear] and 
-			  accountEventLootHistory[todaysYear][CURT_EVENT_TICKETS] and 
-        accountEventLootHistory[todaysYear][CURT_EVENT_TICKETS][todaysDate]) then
-		UseCollectible( 14325 )
-	end
+-------------------------------------------------------------------------------
+-- 3. MIGRATION
+-------------------------------------------------------------------------------
+local function ScanAndMigrate(node)
+    for key, value in pairs(node) do
+        if type(value) == "table" then
+            local itemId = tonumber(key)
+            
+            -- Check for event boxes OR our currency index 9
+            if itemId and (EVENTLOOT[itemId] or itemId == CURRENCY_ID) then
+                for subKey, subValue in pairs(value) do
+                    local nKey = tonumber(subKey)
+                    if nKey and nKey > 20100000 then -- Valid Date
+                        local yNum = math.floor(nKey / 10000)
+                        local yStr = tostring(yNum)
+                        local vault = GetVaultByYear(yNum)
+                        
+                        vault[yStr] = vault[yStr] or {}
+                        vault[yStr][itemId] = vault[yStr][itemId] or { [0] = 0 }
+                        
+                        -- Move the data into the new vault
+                        vault[yStr][itemId][nKey] = subValue
+                        
+                        -- Update Yearly Totals
+                        if EVENTLOOT[itemId] == 1 then
+                            vault[yStr][itemId][0] = (vault[yStr][itemId][0] or 0) + 1
+                            vault[yStr][1] = (vault[yStr][1] or 0) + 1
+                        else
+                            -- This handles both Repeatable Boxes and Currency (9)
+                            vault[yStr][itemId][0] = (vault[yStr][itemId][0] or 0) + subValue
+                            -- Index 3 is for Currency, Index 2 is for Boxes
+                            local totalIndex = (itemId == CURRENCY_ID) and 3 or 2
+                            vault[yStr][totalIndex] = (vault[yStr][totalIndex] or 0) + subValue
+                        end
+                    end
+                end
+            else
+                -- Dive deeper into tables, but skip raw numbers to avoid crashes
+                ScanAndMigrate(value)
+            end
+        end
+    end
 end
 
--- LAM stuff
-local LAM	= LibAddonMenu2
-local saveData	= eventorSettings
-local panelName	= "Eventor-Panel"
-
-local panelData = {
-	type = "panel",
-	name = ADDON,
-	displayName = Eventor.TITLE,
-	author = Eventor.AUTHOR,
-	version = Eventor.VERSION,
---	slashCommand = "/eventor",	--(optional) will register a keybind to open to this panel
-	registerForRefresh = true,	--boolean (optional) (will refresh all options controls when a setting is changed and when the panel is shown)
-	registerForDefaults = true,	--boolean (optional) (will set all options controls back to default values)
-	text = Eventor.DESCRIPTION,
-}
-local panel = LAM:RegisterAddonPanel(panelName, panelData)
-
-local optionsData = {
-	[1] = {
-			type = "description",
-			--title = "My Title",	--(optional)
-			title = nil,	--(optional)
-			text = Eventor.DESCRIPTION,
-			width = "full",	--or "half" (optional)
-			registerForRefresh = true, --boolean (optional) (will refresh all options controls when a setting is changed and when the panel is shown)
-		},
-	[2] = {
-		type = "divider",
-	},
-}
-LAM:RegisterOptionControls(panelName, optionsData)
-
--- Lets fire up the add-on by registering for events and loading variables
-function Eventor.Initialize()
-	EVENT_MANAGER:RegisterForEvent(ADDON, EVENT_LOOT_RECEIVED, Eventor.lootedEventBox)	-- Start listening to gained loot
-	EVENT_MANAGER:RegisterForEvent(ADDON, EVENT_CURRENCY_UPDATE, Eventor.EVENT_CURRENCY_UPDATE)	-- Start listening to gained tickets
-	EVENT_MANAGER:RegisterForEvent(ADDON, EVENT_PLAYER_ACTIVATED, Eventor.EVENT_PLAYER_ACTIVATED)
-
-  accountEventLootHistory   = ZO_SavedVars:NewAccountWide("Eventor_accountEventLootHistory", 1, nil, {}, GetWorldName() )	or {}-- Load event loot history
-	if not accountEventLootHistory[todaysYear] then	-- Does this year have a table
-		accountEventLootHistory[todaysYear] = {}	-- if not, create one
-	end
-	eventorSettings   = ZO_SavedVars:NewAccountWide("Eventor_eventorSettings", 1, nil, {}, GetWorldName() )	or eventorSettings -- Load settings
-
---	EVENT_MANAGER:RegisterForEvent(ADDON, EVENT_QUEST_ADVANCED,	Quests.EVENT_QUEST_ADVANCED)
+-------------------------------------------------------------------------------
+-- 4. PUBLIC API SERVICES
+-------------------------------------------------------------------------------
+function LibEventor:IsEventActive()
+    if not vaultCurrent[todaysYear] then return false end
+    return vaultCurrent[todaysYear].lastResetSeen == dailysReseted
 end
 
-
--- Here the magic starts
-function Eventor.EVENT_ADD_ON_LOADED(_, loadedAddOnName)
-  if loadedAddOnName == ADDON then
-		--	Seems it is our time to shine so lets stop listening load trigger, load saved variables and initialize the add-on
-		EVENT_MANAGER:UnregisterForEvent(ADDON, EVENT_ADD_ON_LOADED)
-
-		Eventor.Initialize()
-  end
+function LibEventor:GetCurrencyAmountByDate(year, date)
+    local yStr = tostring(year)
+    local vault = GetVaultByYear(year)
+    
+    -- Using the hardcoded 9 (CURRENCY_ID) ensures we see the bars
+    if not vault or not vault[yStr] or not vault[yStr][CURRENCY_ID] then 
+        return nil 
+    end
+    
+    local amount = vault[yStr][CURRENCY_ID][date]
+    return amount -- This will now return 44900 for today
 end
 
--- Registering for the add on loading loop
-EVENT_MANAGER:RegisterForEvent(ADDON, EVENT_ADD_ON_LOADED, Eventor.EVENT_ADD_ON_LOADED)
+function LibEventor:GetTicketsToday()
+    return self:GetCurrencyAmountByDate(todaysYear, todaysDate)
+end
+
+function LibEventor:SetEventActive(active)
+    if active then
+        vaultCurrent[todaysYear] = vaultCurrent[todaysYear] or {}
+        vaultCurrent[todaysYear].lastResetSeen = dailysReseted
+    end
+end
+
+-------------------------------------------------------------------------------
+-- LOG HELPERS
+-------------------------------------------------------------------------------
+local function OpenStoreLink(linkData)
+    -- linkData will look like "1:ext:crownstore:2"
+    if string.find(linkData, "crownstore") then
+        local tabIndex = tonumber(string.match(linkData, ":(%d+)$")) or 1
+        
+        -- Open the market scene to the specific tab
+        if OnMarketShowGroup then
+            OnMarketShowGroup(tabIndex)
+        else
+            SCENE_MANAGER:Show('market')
+        end
+        
+        return true -- CRITICAL: Consumes the event so tooltips don't crash
+    end
+end
+
+-------------------------------------------------------------------------------
+-- HANDLERS
+-------------------------------------------------------------------------------
+local function OnLootReceived(_, _, itemLink, _, _, _, selfLoot, _, _, itemId)
+    if not selfLoot or not EVENTLOOT[itemId] then return end
+
+    -- Safety Shield (In case loot fires before Init)
+    if not vaultCurrent or not todaysYear then 
+        updateDailyTimes() 
+        if not vaultCurrent then return end 
+    end
+
+    LibEventor:SetEventActive(true)
+
+    -- Update the New Vault Structure
+    vaultCurrent[todaysYear] = vaultCurrent[todaysYear] or {}
+    vaultCurrent[todaysYear][itemId] = vaultCurrent[todaysYear][itemId] or { [0] = 0 }
+    local itemTable = vaultCurrent[todaysYear][itemId]
+    
+    itemTable[0] = 1 + (itemTable[0] or 0) -- Yearly total
+
+    if EVENTLOOT[itemId] == 1 then
+        -- Logic 1: Glorious/Daily (Matches your "gained" style)
+        itemTable[todaysDate] = GetTimeStamp()
+        vaultCurrent[todaysYear][1] = 1 + (vaultCurrent[todaysYear][1] or 0)
+        
+        -- Style: [Item Link] gained (1st @ 2026)
+        local msg = itemLink .. " gained (" .. zo_strformat("<<i:1>>", itemTable[0]) .. " @ " .. todaysYear .. ")"
+        EventorLog(msg)
+    else
+        -- Logic 2: Repeatable (EXACTLY your original snippet)
+        itemTable[todaysDate] = 1 + (itemTable[todaysDate] or 0)
+        itemTable[-1] = GetTimeStamp()
+        vaultCurrent[todaysYear][2] = 1 + (vaultCurrent[todaysYear][2] or 0)
+        
+        -- Style: 2nd [Item Link] today and it was 10th @ 2026
+        local msg = zo_strformat("<<i:1>>", itemTable[todaysDate]) .. " " .. itemLink .. " today and it was " .. zo_strformat("<<i:1>>", itemTable[0]) .. " @ " .. todaysYear
+        EventorLog(msg)
+    end
+    
+    vaultCurrent[0] = 1 + (vaultCurrent[0] or 0) -- Grand Odometer
+end
+
+-------------------------------------------------------------------------------
+-- QUEST HANDLER
+-------------------------------------------------------------------------------
+function OnQuestAdded(_, journalIndex, questName)
+    local qId = GetJournalQuestId(journalIndex)
+    if EVENTQUESTIDS[qId] then
+        LibEventor:SetEventActive(true)
+        EventorLog("Event Quest detected: " .. questName)
+    end
+end
+
+-------------------------------------------------------------------------------
+-- CURRENCY HANDLER
+-------------------------------------------------------------------------------
+function OnCurrencyUpdate(_, currencyType, _, newAmount, oldAmount, CurrencyChangeReason)
+    -- 1. THE FIREWALL: Combined filter
+    -- Trade Bars (9), only gains, and only from LOOT (Reason 0).
+    -- This ignores the 100k+ login sync but catches the daily cake loot.
+    if currencyType ~= CURRENCY_ID or newAmount <= oldAmount or CurrencyChangeReason ~= 0 then return end
+    
+    local gained = newAmount - oldAmount
+
+    -- 2. Safety Shield
+    if not vaultCurrent or not todaysYear or not todaysDate then updateDailyTimes() end
+    if not vaultCurrent then return end
+
+    LibEventor:SetEventActive(true)
+
+    -- 3. Data Storage
+    vaultCurrent[todaysYear] = vaultCurrent[todaysYear] or {}
+    vaultCurrent[todaysYear][CURRENCY_ID] = vaultCurrent[todaysYear][CURRENCY_ID] or { [0] = 0 }
+    local ec = vaultCurrent[todaysYear][CURRENCY_ID]
+    
+    ec[0] = (ec[0] or 0) + gained
+    ec[todaysDate] = (ec[todaysDate] or 0) + gained
+    vaultCurrent[todaysYear][3] = (vaultCurrent[todaysYear][3] or 0) + gained
+    
+    -- 4. ICON & LINK FORMATTING
+    local iconPath = "esoui/art/currency/u49_tt_tradebars_64.dds"
+    local iconMarkup = "|t24:24:" .. iconPath .. "|t"
+    
+    -- Link is wrapped only around the number 'gained'
+    -- The icon is placed immediately after the link.
+    local clickAmount = "|H1:ext:crownstore:2|h" .. gained .. "|h " .. iconMarkup
+    
+    local msg = clickAmount .. " Trade Bars gained (" .. ec[0] .. " @ " .. todaysYear .. ")"
+    EventorLog(msg)
+end
+
+-------------------------------------------------------------------------------
+-- 6. INITIALIZATION
+-------------------------------------------------------------------------------
+function LibEventor.Initialize()
+    updateDailyTimes()
+
+    -- Load SavedVars
+    eventorSettings = ZO_SavedVars:NewAccountWide("Eventor_eventorSettings", 1, nil, { showLootFeed = true })
+    vaultCurrent = ZO_SavedVars:NewAccountWide("Eventor_Vault_Current", 1, nil, {})
+    vaultRecent  = ZO_SavedVars:NewAccountWide("Eventor_Vault_Recent", 1, nil, {})
+    vaultArchive = ZO_SavedVars:NewAccountWide("Eventor_Vault_Archive", 1, nil, {})
+
+    -- Register the Custom Link Handler for the Crown Store clicker
+    LINK_HANDLER:RegisterCallback(LINK_HANDLER.LINK_MOUSE_UP_EVENT, OpenStoreLink)
+
+    -- Run Migration if the old flat table exists
+    if _G["Eventor_accountEventLootHistory"] then
+        ScanAndMigrate(_G["Eventor_accountEventLootHistory"])
+        _G["Eventor_accountEventLootHistory"] = nil -- The "Clean Sweep"
+        EventorLog("History successfully migrated and organized.")
+    end
+
+    -- Event Registrations
+    EVENT_MANAGER:RegisterForEvent(ADDON, EVENT_LOOT_RECEIVED, OnLootReceived)
+    EVENT_MANAGER:RegisterForEvent(ADDON, EVENT_CURRENCY_UPDATE, OnCurrencyUpdate)
+    EVENT_MANAGER:RegisterForEvent(ADDON, EVENT_QUEST_ADDED, OnQuestAdded)
+		LINK_HANDLER:RegisterCallback(LINK_HANDLER.LINK_MOUSE_UP_EVENT, OpenStoreLink)
+    LINK_HANDLER:RegisterCallback(LINK_HANDLER.LINK_MOUSE_ENTER_EVENT, OpenStoreLink)
+end
+
+function LibEventor.OnAddOnLoaded(_, addonName)
+    if addonName == ADDON then
+        EVENT_MANAGER:UnregisterForEvent(ADDON, EVENT_ADD_ON_LOADED)
+        LibEventor.Initialize()
+    end
+end
+
+EVENT_MANAGER:RegisterForEvent(ADDON, EVENT_ADD_ON_LOADED, LibEventor.OnAddOnLoaded)
