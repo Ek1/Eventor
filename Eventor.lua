@@ -466,7 +466,6 @@ local EVENTQUESTIDS = {
 	[5936] = 1,	-- 17	Ache for Cake
 	[6168] = 1,	-- 18	Ache for Cake
 	[6370] = 1,	-- 19	Ache for Cake
-	[6749] = 1,	-- 22	Ache for Cake
 	[7191] = 1,	-- 24	For Cake's Sake  also gained through Crown store/Quest starters/Events
 }
 -------------------------------------------------------------------------------
@@ -624,7 +623,7 @@ local function OnLootReceived(_, _, itemLink, _, _, _, selfLoot, _, _, itemId)
     itemTable[0] = 1 + (itemTable[0] or 0) -- Yearly total
 
     if EVENTLOOT[itemId] == 1 then
-        -- Logic 1: Glorious/Daily (Matches your "gained" style)
+        -- Logic 1: Glorious/Daily
         itemTable[todaysDate] = GetTimeStamp()
         vaultCurrent[todaysYear][1] = 1 + (vaultCurrent[todaysYear][1] or 0)
         
@@ -632,7 +631,7 @@ local function OnLootReceived(_, _, itemLink, _, _, _, selfLoot, _, _, itemId)
         local msg = itemLink .. " gained (" .. zo_strformat("<<i:1>>", itemTable[0]) .. " @ " .. todaysYear .. ")"
         EventorLog(msg)
     else
-        -- Logic 2: Repeatable (EXACTLY your original snippet)
+        -- Logic 2: Repeatable
         itemTable[todaysDate] = 1 + (itemTable[todaysDate] or 0)
         itemTable[-1] = GetTimeStamp()
         vaultCurrent[todaysYear][2] = 1 + (vaultCurrent[todaysYear][2] or 0)
