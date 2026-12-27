@@ -1,8 +1,8 @@
 LibEventor = {
     TITLE = "Eventor - Events Spam Online",
     AUTHOR = "Ek1",
-    DESCRIPTION = "One stop event add-on about the numerous ticket giving ESO events to keep track what you have done, how many and when. Keeps up your exp buff too. Also warns if you can't fit any more tickets.",
-    VERSION = "1049.260415",
+    DESCRIPTION = "One stop event library about the numerous ticket giving ESO events to keep track what you have done, how many and when plus offering API for other add-on's to retieve event quest data and event loot history.",
+    VERSION = "1051.261226",
     VARIABLEVERSION = "32",
     LICENSE = "CC BY-SA 4.0 = Creative Commons Attribution-ShareAlike 4.0 International License",
     URL = "https://github.com/Ek1/Eventor",
@@ -345,13 +345,13 @@ local EVENTLOOT = {
 	[167240] = 1,	-- 20 Dremora Plunder Skull, Trial
 	[167241] = 1,	-- 20 Dremora Plunder Skull, World
 	[178686] = 2,	-- 21 Plunder Skull
-	[178687] = 1,	-- Dremora Plunder Skull, Arena
-	[178688] = 1,	-- Dremora Plunder Skull, Insurgent
-	[178689] = 1,	-- Dremora Plunder Skull, Delve
-	[178690] = 1,	-- Dremora Plunder Skull, Dungeon
-	[178691] = 1,	-- Dremora Plunder Skull, Public & Sweeper
-	[178692] = 1,	-- Dremora Plunder Skull, Trial
-	[178693] = 1,	-- Dremora Plunder Skull, World
+	[178687] = 1,	-- 21 Dremora Plunder Skull, Arena
+	[178688] = 1,	-- 21 Dremora Plunder Skull, Insurgent
+	[178689] = 1,	-- 21 Dremora Plunder Skull, Delve
+	[178690] = 1,	-- 21 Dremora Plunder Skull, Dungeon
+	[178691] = 1,	-- 21 Dremora Plunder Skull, Public & Sweeper
+	[178692] = 1,	-- 21 Dremora Plunder Skull, Trial
+	[178693] = 1,	-- 21 Dremora Plunder Skull, World
 	[190013] = 1, --	22 Dremora Plunder Skull, Arena
 	[190014] = 1, --	22 Dremora Plunder Skull, Incursions
 	[190015] = 1, --	22 Dremora Plunder Skull, Delve
@@ -415,7 +415,7 @@ local EVENTLOOT = {
 
 local EVENTQUESTIDS = {
 	-- 	Witches Festival
-	[5742] = 1, -- 16	The Witchmother's Bargain
+	[5742] = 1, -- 16	The Witchmother's Bargain  also gained through Crown store/Quest starters/Events
 		[6695] = 1, -- 21	Plucking the Crow
 		[7228] = 1, -- 24	The Lord of Fear
 
@@ -430,16 +430,17 @@ local EVENTQUESTIDS = {
 		[6722] = 1,	-- 22 Getting the Band Together
 
 	--	The New Life Festival
-	[6134] = 1,	-- The New Life Festival
-		[5811] = 1,	-- Snow Bear Plunge
-		[5835] = 1,	-- The Trial of Five-Clawed Guile
-		[5837] = 1,	-- Lava Foot Stomp
-		[5838] = 1,	-- Mud Ball Merriment
-		[5839] = 1,	-- Signal Fire Sprint
-		[5845] = 1,	-- Castle Charm Challenge
-		[5855] = 1,	-- Fish Boon Feast
-		[5856] = 1,	-- Stonetooth Bash
-		[6588] = 1,	-- Old Life Observance
+	[5879] = 1,	-- 16	The New Life Festival  also gained through Crown store/Quest starters/Events
+	[6134] = 1,	-- 20	The New Life Festival  also gained through Crown store/Quest starters/Events
+		[5811] = 1,	-- 16	Snow Bear Plunge
+		[5835] = 1,	-- 16	The Trial of Five-Clawed Guile
+		[5837] = 1,	-- 16	Lava Foot Stomp
+		[5838] = 1,	-- 16	Mud Ball Merriment
+		[5839] = 1,	-- 16	Signal Fire Sprint
+		[5845] = 1,	-- 16	Castle Charm Challenge
+		[5855] = 1,	-- 16	Fish Boon Feast
+		[5856] = 1,	-- 16	Stonetooth Bash
+		[6588] = 1,	-- 20	Old Life Observance
 		[5779] = 1, -- 25	Icy Intrigue
 		[7334] = 1, -- 25	Cold War
 		[7346] = 1, -- 25	Food for New Life
@@ -451,13 +452,13 @@ local EVENTQUESTIDS = {
 		[7366] = 1, -- 25	The Desert and the Sea
 
 	--	Whitestrake's Mayhem
-	[6014] = 1,	-- 17	Whitestrake's Mayhem
+	[6014] = 1,	-- 17	Whitestrake's Mayhem  also gained through Crown store/Quest starters/Events
 
 	--	Undaunted Celebration
-	[6564] = 1,	-- 20	Glory of the Undaunted
+	[6564] = 1,	-- 20	Glory of the Undaunted  also gained through Crown store/Quest starters/Events
 
 	--	Zeal of Zenithar
-	[6749] = 1,	-- 22	The Unrefusable Offer
+	[6749] = 1,	-- 22	The Unrefusable Offer  also gained through Crown store/Quest starters/Events
 		[6750] = 1,	-- 22	Honest Toil
 
 	--	Annual Anniversary
@@ -466,7 +467,7 @@ local EVENTQUESTIDS = {
 	[6168] = 1,	-- 18	Ache for Cake
 	[6370] = 1,	-- 19	Ache for Cake
 	[6749] = 1,	-- 22	Ache for Cake
-	[7191] = 1,	-- 24	For Cake's Sake
+	[7191] = 1,	-- 24	For Cake's Sake  also gained through Crown store/Quest starters/Events
 }
 -------------------------------------------------------------------------------
 -- 2. VARIABLES & HELPERS
